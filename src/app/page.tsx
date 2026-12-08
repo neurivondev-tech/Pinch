@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDownLeft, ArrowUpRight, Bell, ChevronDown, CircleHelp, CreditCard,
   LayoutDashboard, Plus, Search, Settings, ShieldCheck, Sparkles, Target,
@@ -22,7 +22,8 @@ const initialTransactions: Transaction[] = [
   { id: 1, title: "Website design", category: "Project income", date: "Today · 10:42 AM", amount: 8500, kind: "in", initials: "WD", color: "violet" },
   { id: 2, title: "Lunch", category: "Food & drink", date: "Today · 8:15 AM", amount: 450, kind: "out", initials: "🍜", color: "orange" },
   { id: 3, title: "Weekly allowance", category: "Family", date: "Yesterday", amount: 1200, kind: "in", initials: "家", color: "green" },
-  { id: 4, title: "Mobile data", category: "Subscriptions", date: "Yesterday", amount: 300, kind: "out", initials: "⌁", color: "blue" }
+  { id: 4, title: "Mobile data", category: "Subscriptions", date: "Yesterday", amount: 300, kind: "out", initials: "⌁", color: "blue" },
+  { id: 5, title: "Transport", category: "Travel", date: "Mon · 4:20 PM", amount: 1400, kind: "out", initials: "↗", color: "blue" }
 ];
 
 const navItems = [
@@ -41,14 +42,38 @@ export default function Home() {
   const [activeNav, setActiveNav] = useState("Overview");
   const [activeMode, setActiveMode] = useState<"personal" | "developer">("personal");
   const [transactions, setTransactions] = useState(initialTransactions);
+  const [recordsLoaded, setRecordsLoaded] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("pinch-demo-transactions-v1");
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.every(item =>
+          item && typeof item.id === "number" && typeof item.title === "string" &&
+          typeof item.amount === "number" && Number.isFinite(item.amount) && item.amount > 0 &&
+          (item.kind === "in" || item.kind === "out")
+        )) setTransactions(parsed as Transaction[]);
+      }
+    } catch {
+      // If saved demo data is unavailable, keep the sample records.
+    }
+    setRecordsLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (recordsLoaded) window.localStorage.setItem("pinch-demo-transactions-v1", JSON.stringify(transactions));
+  }, [transactions, recordsLoaded]);
   const [showAdd, setShowAdd] = useState(false);
   const [recordTitle, setRecordTitle] = useState("");
   const [recordAmount, setRecordAmount] = useState("");
   const [recordKind, setRecordKind] = useState<"in" | "out">("out");
   const [mobileNav, setMobileNav] = useState(false);
 
+  const totalIncome = useMemo(() => transactions.filter(item => item.kind === "in").reduce((sum, item) => sum + item.amount, 0), [transactions]);
+  const totalSpending = useMemo(() => transactions.filter(item => item.kind === "out").reduce((sum, item) => sum + item.amount, 0), [transactions]);
   const balance = useMemo(() => 12450 + transactions.reduce((sum, item) => {
-    if (item.id <= 4) return sum;
+    if (item.id <= 5) return sum;
     return sum + (item.kind === "in" ? item.amount : -item.amount);
   }, 0), [transactions]);
 
@@ -144,13 +169,13 @@ export default function Home() {
             </article>
             <article className="stat-card">
               <div className="stat-heading"><span>Total income</span><span className="stat-icon income-icon"><ArrowDownLeft size={17} /></span></div>
-              <strong>{money(9700)}</strong><div className="stat-foot"><span className="positive-text">↗ 12.5%</span> <span>this month</span></div>
+              <strong>{money(totalIncome)}</strong><div className="stat-foot"><span className="positive-text">↗ 12.5%</span> <span>this month</span></div>
               <div className="mini-bars"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></div>
             </article>
             <article className="stat-card">
               <div className="stat-heading"><span>Total spending</span><span className="stat-icon spending-icon"><ArrowUpRight size={17} /></span></div>
-              <strong>{money(2150)}</strong><div className="stat-foot"><span className="positive-text">↘ 4.3%</span> <span>vs. last month</span></div>
-              <div className="spend-track"><span /></div><div className="spend-caption">You spent 22% of your income</div>
+              <strong>{money(totalSpending)}</strong><div className="stat-foot"><span className="positive-text">↘ 4.3%</span> <span>vs. last month</span></div>
+              <div className="spend-track"><span /></div><div className="spend-caption">{totalIncome > 0 ? `You spent ${Math.round((totalSpending / totalIncome) * 100)}% of your income` : "Add income to see your spending ratio"}</div>
             </article>
           </div>
 
